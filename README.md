@@ -8,16 +8,16 @@ Claude Code runs every message on the same model at the same effort unless you c
 
 Have you ever wondered whether keeping effort pinned at xhigh or max is actually efficient? Or whether Opus would handle most of your work just as well as Fable?
 
-The honest answer is that it depends on the message. A mechanical rename does not need xhigh; an intermittent race condition does. But re-picking the model and effort before every message is tedious enough that nobody does it, so the setting stays wherever it was last left. You either overpay on routine work or underpower the hard work and pay again in retries.
+The honest answer is that it depends on the message. Renaming one function does not need xhigh; a race condition that only shows up now and then does. But re-picking the model and effort before every message is tedious enough that nobody does it, so the setting stays wherever it was last left. You either overpay on routine work or underpower the hard work and pay again in retries.
 
 auto-tier makes that call on every message, just before the request goes out. Hard work gets a stronger model and more effort; routine work gets less. The judgment runs on Haiku and costs about $0.0002 per message, roughly one ten-thousandth of what an average message costs on the author's machine. Next to the price of the wrong tier in either direction, that is noise.
 
-| Prompt | auto-tier sends it on |
-| --- | --- |
-| `LGTM. Squash and merge, then delete the branch.` | session model, low effort |
-| `Rename parseConfig to loadConfig across src/config/. No behavior change; keep the public API stable.` | session model, low or medium |
-| `test_checkout_flow flakes about 1 in 20 runs, CI only. Find the race, add a deterministic repro, then fix it.` | session model, high effort |
-| `Design an offline-first sync layer: conflict resolution, schema migration, failure modes. Compare CRDTs with a server-authoritative model.` (first message) | Fable for the session, high effort |
+| Task | Prompt | auto-tier sends it on |
+| --- | --- | --- |
+| Wrapping up | `Review comments are addressed. Squash merge and delete the branch.` | session model, low effort |
+| Simple rename | `Rename getUserInfo to fetchUserProfile, including every call site.` | session model, low or medium |
+| Reproducible bug fix | `Paging to the next page of the order list shows the same order twice. Write a test that reproduces it first, then fix it.` | session model, high effort |
+| Architecture design | `I want to rebuild sync so the app works offline. Compare two designs, including conflict handling and DB migrations.` (first message) | Fable for the session, high effort |
 
 *Illustrative examples; the actual choice comes from a judge model reading your message.*
 
