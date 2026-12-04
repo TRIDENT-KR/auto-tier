@@ -6,16 +6,18 @@ Automatic model and reasoning-effort selection for Claude Code.
 
 Claude Code runs every message on the same model at the same effort unless you change them by hand.
 
-You have typed "thanks, that worked" into Opus at high effort and watched it think. You have also left Sonnet circling a flaky test for twenty minutes before switching to Opus, and paid for both attempts. Nobody flips the model picker before every message, so the picker stays wherever it was last left.
+Have you ever wondered whether keeping effort pinned at xhigh or max is actually efficient? Or whether Opus would handle most of your work just as well as Fable?
 
-auto-tier makes that call for you, on every message, before the request goes out. Hard work gets a stronger model and more effort; easy work gets less. Same quality, fewer tokens.
+The honest answer is that it depends on the message. A mechanical rename does not need xhigh; an intermittent race condition does. But re-picking the model and effort before every message is tedious enough that nobody does it, so the setting stays wherever it was last left. You either overpay on routine work or underpower the hard work and pay again in retries.
 
-| You send | auto-tier sends it on |
+auto-tier makes that call on every message, just before the request goes out. Hard work gets a stronger model and more effort; routine work gets less. The judgment runs on Haiku and costs about $0.0002 per message, roughly one ten-thousandth of what an average message costs on the author's machine. Next to the price of the wrong tier in either direction, that is noise.
+
+| Prompt | auto-tier sends it on |
 | --- | --- |
-| "thanks, that worked" | the session model at low effort |
-| "rename this helper everywhere in the file" | the session model at low or medium |
-| "this test fails only on CI, and only sometimes" | the session model at high effort |
-| "design the sync layer for offline mode" (first message) | Fable for the session, high effort |
+| `LGTM. Squash and merge, then delete the branch.` | session model, low effort |
+| `Rename parseConfig to loadConfig across src/config/. No behavior change; keep the public API stable.` | session model, low or medium |
+| `test_checkout_flow flakes about 1 in 20 runs, CI only. Find the race, add a deterministic repro, then fix it.` | session model, high effort |
+| `Design an offline-first sync layer: conflict resolution, schema migration, failure modes. Compare CRDTs with a server-authoritative model.` (first message) | Fable for the session, high effort |
 
 *Illustrative examples; the actual choice comes from a judge model reading your message.*
 
