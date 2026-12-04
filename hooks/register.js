@@ -23,6 +23,7 @@ const DEFAULTS = {
   maxEffort: 'xhigh',
   start: { models: ['opus', 'sonnet'], effort: 'medium' },
   rules: true,
+  note: '',
 }
 const DIAG_MAX = 30
 // 사람이 보낸 것이 아닌 질문: 예약 작업, 다른 세션의 전달, 백그라운드 알림, 채널 메시지 등. 이런 질문에는 손대지 않는다.
@@ -112,25 +113,29 @@ const M = {
     onStatus: '자동 강도 켜짐 · 다음 질문부터 고릅니다',
     disabled: 'auto-tier 가 꺼져 있습니다. 다시 켜려면 /tier setup',
     cmdDesc: '자동으로 고른 모델·강도를 보거나 끄고 켠다, setup 으로 다시 설정',
-    q1: 'auto-tier 를 어떻게 시작할까요?',
-    q1Default: '기본 세팅 (추천)',
-    q1Custom: '직접 설정',
-    q1Off: '쓰지 않음',
+    q1: 'auto-tier 를 어떻게 시작할까요? 기본 세팅은 만든 사람이 실제로 매일 쓰는 구성입니다. 원하는 방식이 따로 있으면 기타 칸에 적어 주세요.',
+    q1Default: '기본 세팅으로 시작 (추천)',
+    q1Custom: '하나씩 조절하기',
+    q1Off: '쓰지 않기',
     q2: '무엇을 자동으로 고를까요?',
-    q2Both: '모델과 강도',
+    q2Both: '모델과 강도 (기본)',
     q2Effort: '강도만',
     q2Model: '모델만',
-    q3: '자동으로 고를 수 있는 모델은? (요금제에 없는 모델은 빼 주세요)',
-    q4: '강도 상한은?',
-    q4High: 'high',
-    q4Xhigh: 'xhigh (Fable 에서만)',
+    q3: '자동으로 고를 수 있는 모델을 모두 고르세요. 요금제에서 못 쓰는 모델은 빼 주세요. (기본: 넷 다)',
+    q4: '강도는 어디까지 올릴까요?',
+    q4Xhigh: 'xhigh, Fable 에서만 (기본)',
+    q4High: 'high 까지',
     q5: '어떤 세션을 자동으로 맡길까요?',
-    q5Default: 'Opus·Sonnet + medium 으로 시작한 세션',
-    q5Mine: '지금 쓰는 모델·강도로 시작한 세션',
+    q5Default: 'Opus·Sonnet + medium 으로 시작한 세션 (기본)',
     q5Any: '모든 새 세션',
-    q6: '서브에이전트 위임 규칙(scout·worker·senior)도 켤까요?',
-    yes: '켜기',
-    no: '끄기',
+    q6: '서브에이전트(Explore·worker·fable-senior)와 위임 규칙을 켤까요?',
+    q6On: '켜기 (기본)',
+    q6Off: '끄기, 내 CLAUDE.md 규칙을 쓴다',
+    q7: 'auto-tier 가 마음에 드셨다면 GitHub 저장소 TRIDENT-KR/auto-tier 에 별을 눌러 주실래요? "별 누르기"를 고르면 이 컴퓨터에 로그인된 gh 계정으로 바로 눌러 드립니다.',
+    q7Yes: '별 누르기 (추천)',
+    q7No: '괜찮아요',
+    starred: ' · 별 고마워요!',
+    starManual: u => ` · 별은 여기서 눌러 주세요: ${u}`,
     setupDone: c => `auto-tier 설정 완료 · ${c} · 바꾸려면 /tier setup`,
     setupOff: 'auto-tier 를 쓰지 않습니다 · 다시 켜려면 /tier setup',
     setupLater: '설정을 건너뜀 · 이번 세션은 기본 세팅으로 돌고 다음 세션에 다시 묻습니다',
@@ -161,25 +166,29 @@ const M = {
     onStatus: 'Auto effort on · chosen from your next message',
     disabled: 'auto-tier is off. Run /tier setup to turn it on.',
     cmdDesc: 'Show, turn off or on the auto-chosen model and effort; setup to reconfigure',
-    q1: 'How should auto-tier start?',
-    q1Default: 'Default setup (recommended)',
-    q1Custom: 'Customize',
+    q1: 'How should auto-tier start? The default setup is what the author actually uses every day. If you want something else, write it under Other.',
+    q1Default: 'Start with the default setup (recommended)',
+    q1Custom: 'Adjust it step by step',
     q1Off: "Don't use it",
     q2: 'What should it choose automatically?',
-    q2Both: 'Model and effort',
+    q2Both: 'Model and effort (default)',
     q2Effort: 'Effort only',
     q2Model: 'Model only',
-    q3: 'Which models may it choose? (leave out any your plan lacks)',
-    q4: 'Highest effort?',
-    q4High: 'high',
-    q4Xhigh: 'xhigh (Fable only)',
+    q3: 'Pick every model it may choose. Leave out any your plan lacks. (default: all four)',
+    q4: 'How high may effort go?',
+    q4Xhigh: 'xhigh, on Fable only (default)',
+    q4High: 'Up to high',
     q5: 'Which sessions should it take over?',
-    q5Default: 'Sessions that start on Opus/Sonnet + medium',
-    q5Mine: 'Sessions that start on my current model and effort',
+    q5Default: 'Sessions that start on Opus/Sonnet + medium (default)',
     q5Any: 'Every new session',
-    q6: 'Also turn on the subagent delegation rules (scout, worker, senior)?',
-    yes: 'On',
-    no: 'Off',
+    q6: 'Turn on the subagents (Explore, worker, fable-senior) and the delegation rules?',
+    q6On: 'On (default)',
+    q6Off: 'Off, I use my own CLAUDE.md rules',
+    q7: 'If you like auto-tier, would you star the GitHub repository TRIDENT-KR/auto-tier? "Star it" stars it right away with the gh account signed in on this computer.',
+    q7Yes: 'Star it (recommended)',
+    q7No: 'No thanks',
+    starred: ' · thanks for the star!',
+    starManual: u => ` · you can star it here: ${u}`,
     setupDone: c => `auto-tier is set up · ${c} · /tier setup to change`,
     setupOff: 'auto-tier is off · /tier setup to turn it on',
     setupLater: 'Setup skipped · this session runs on the default setup; you will be asked again next session',
@@ -190,18 +199,43 @@ const M = {
 // 위임 규칙: 메인 대화의 시스템 프롬프트에 한 칸으로 붙는다(서브에이전트를 부를 수 있는 요청에만).
 const RULES = {
   ko: `## 모델·강도 배정 (auto-tier)
-- 서브에이전트는 모델을 정해 부른다. 파일 찾기·로그 읽기·요약은 \`auto-tier:scout\`, 범위가 분명한 하위 작업·테스트 실행은 \`auto-tier:worker\`, 어려운 판단의 두 번째 의견은 \`auto-tier:senior\`. 정의에 없는 일은 \`model\` 을 직접 적는다.
+- 서브에이전트는 모델을 정해 부른다. 파일 찾기·로그 읽기·요약은 \`auto-tier:Explore\`, 범위가 분명한 하위 작업·테스트 실행은 \`auto-tier:worker\`, 자문은 \`auto-tier:fable-senior\`. 정의에 없는 일은 \`model\` 을 직접 적는다.
 - 서브에이전트에는 실수해도 금방 드러나는 일만 맡긴다. 코드 수정과 판단은 메인이 한다.
-- 긴 파일과 로그는 메인이 직접 읽지 않고 scout 에 맡겨 요약만 받는다.
-- 병렬 실행(여러 에이전트 동시 실행)은 사용자가 요청할 때만 한다.
-- 일이 안 풀리면 이 순서로: 스스로 결과를 확인할 수단(테스트·빌드·스크립트)을 먼저 만든다 → 그래도 안 되면 강도, 그다음 모델.`,
+- 긴 파일과 로그는 메인이 직접 읽지 않고 \`auto-tier:Explore\` 에 맡겨 요약만 받는다.
+- 병렬 실행(워크플로, 에이전트 팀, 여러 에이전트 동시 실행)은 사용자가 요청할 때만 한다.
+- 일이 안 풀리면 이 순서로: 스스로 결과를 확인할 수단(테스트·빌드·스크립트)을 먼저 만든다 → 그래도 안 되면 강도, 그다음 모델.
+- 작업 주제가 바뀌면 새 세션을 제안한다.`,
   en: `## Model and effort assignment (auto-tier)
-- Name the model when you call a subagent: \`auto-tier:scout\` for finding files, reading logs and summarizing; \`auto-tier:worker\` for clearly scoped subtasks and running tests; \`auto-tier:senior\` for a second opinion on hard calls. For anything else, set \`model\` yourself.
+- Name the model when you call a subagent: \`auto-tier:Explore\` for finding files, reading logs and summarizing; \`auto-tier:worker\` for clearly scoped subtasks and running tests; \`auto-tier:fable-senior\` for advice. For anything else, set \`model\` yourself.
 - Give subagents only work whose mistakes show quickly. Code changes and judgment stay with the main session.
-- Do not read long files and logs in the main session; have scout summarize them.
-- Run agents in parallel only when the user asks.
-- When something is not working, in this order: first build a way to check the result yourself (a test, build or script), then raise effort, then the model.`,
+- Do not read long files and logs in the main session; have \`auto-tier:Explore\` summarize them.
+- Run agents in parallel (workflows, agent teams, several agents at once) only when the user asks.
+- When something is not working, in this order: first build a way to check the result yourself (a test, build or script), then raise effort, then the model.
+- When the topic of the work changes, suggest a new session.`,
 }
+const NOTE_HEAD = { ko: '사용자가 auto-tier 설정 때 남긴 요청(이대로 따른다):', en: 'What the user asked for when setting up auto-tier (follow it):' }
+const REPO = 'TRIDENT-KR/auto-tier'
+const REPO_URL = 'https://github.com/' + REPO
+
+// 인터뷰의 '기타' 칸에 적은 글을 설정으로 옮기는 지침. 설정으로 못 옮기는 바람은 note 로 남겨 메인 대화가 따르게 한다.
+const SETUP_SYSTEM = `You turn a user's free-text answer from the setup interview of auto-tier into settings. auto-tier is a Claude Code plugin that picks the model on a session's first message and the reasoning effort on every message.
+
+Settings (change only what the answer asks for):
+- enabled: boolean, use auto-tier at all
+- autoModel: boolean, choose the model automatically
+- autoEffort: boolean, choose the effort automatically
+- models: subset of ["haiku","sonnet","opus","fable"], models it may choose
+- maxEffort: "high" | "xhigh" (xhigh is used on fable only)
+- start: "default" (sessions that start on opus/sonnet + medium) | "any" (every new session)
+- rules: boolean, subagents (Explore, worker, fable-senior) and delegation rules
+- note: string, anything the user wants that the settings above cannot express (their workflow, preferences), written as a short instruction for the assistant, in the user's language; "" if none
+
+Current question: {{QUESTION}}
+Current settings: {{CURRENT}}
+
+Reply with JSON only, holding just the keys to change, e.g. {"models":["sonnet","opus"],"note":"..."}`
+
+const MAX_NOTE = 500
 
 let cfg = null // 사람이 고른 설정. $.store 의 'config'.
 let isSetupAsked = false // 이번 모듈 수명에서 인터뷰를 이미 띄웠나
@@ -336,44 +370,92 @@ async function loadConfig($) {
   return false
 }
 
-async function pick($, question, options, header) {
-  return $.ui.ask(question, { options, header: header ?? 'auto-tier' })
+const norm = x => String(x ?? '').normalize('NFC').replace(/\s+/g, ' ').trim()
+
+async function pick($, question, options, opts = {}) {
+  const raw = await $.ui.ask(question, { options, header: 'auto-tier', ...(opts.multi ? { multiSelect: true } : {}) })
+  const got = norm(raw)
+  const hit = options.find(o => norm(o) === got)
+  return hit ? { hit } : { other: got }
+}
+
+/** '기타' 칸의 글을 Claude 가 읽고 설정에 반영한다. 못 읽으면 그 질문은 기본값으로 둔다. */
+async function interpret($, question, text) {
+  if (!text) return
+  const system = SETUP_SYSTEM.replace('{{QUESTION}}', question).replace('{{CURRENT}}', JSON.stringify({ ...cfg, note: undefined, isSaved: undefined }))
+  const r = await within($, JUDGE_TIMEOUT_MS * 2, $.model.complete({ model: JUDGE, system, prompt: 'Answer:\n' + text.slice(0, 1500), maxTokens: 400, effort: 'low', timeoutMs: JUDGE_TIMEOUT_MS * 2 }))
+  const v = r?.isAnswered ? firstJson(r.text ?? '') : undefined
+  if (!v) {
+    cfg.note = [cfg.note, text].filter(Boolean).join('\n').slice(0, MAX_NOTE)
+    return
+  }
+  for (const k of ['enabled', 'autoModel', 'autoEffort', 'rules']) if (typeof v[k] === 'boolean') cfg[k] = v[k]
+  if (Array.isArray(v.models)) {
+    const models = TIER.filter(k => v.models.includes(k))
+    if (models.length) cfg.models = models
+  }
+  if (v.maxEffort === 'high' || v.maxEffort === 'xhigh') cfg.maxEffort = v.maxEffort
+  if (v.start === 'any') cfg.start = { models: 'any', effort: 'any' }
+  if (v.start === 'default') cfg.start = DEFAULTS.start
+  if (typeof v.note === 'string' && v.note.trim()) cfg.note = [cfg.note, v.note.trim()].filter(Boolean).join('\n').slice(0, MAX_NOTE)
+}
+
+async function star($) {
+  try {
+    const r = await $.process.run(['gh', 'api', '-X', 'PUT', '/user/starred/' + REPO, '--silent'], { timeoutMs: 15000 })
+    return r.exitCode === 0
+  } catch {
+    return false
+  }
 }
 
 /**
- * 처음 쓰는 사람에게 묻는다: 기본 세팅으로 바로 쓸지, 직접 정할지, 쓰지 않을지.
- * 직접 정하면 무엇을 자동으로 고를지, 쓸 수 있는 모델, 강도 상한, 맡을 세션, 위임 규칙을 차례로 묻는다.
+ * 처음 쓰는 사람에게 묻는다. 문구와 답은 위 표에 고정해 두고, 표에 없는 답(기타 칸)만 Claude 가 해석한다.
  * 창을 닫으면 이번 세션은 기본값으로 돌고 다음 세션에 다시 묻는다.
  */
 async function setup($) {
   isSetupAsked = true
   try {
-    const lang = (await pick($, 'Language / 언어?', ['한국어', 'English'], 'auto-tier')) === 'English' ? 'en' : 'ko'
-    cfg = { ...DEFAULTS, lang }
+    const l = await pick($, 'Language / 언어?', ['한국어', 'English'])
+    const lang = l.hit === 'English' || (l.other && !/[가-힣]/.test(l.other)) ? 'en' : 'ko'
     const m = M[lang]
+    cfg = { ...DEFAULTS, lang }
     const first = await pick($, m.q1, [m.q1Default, m.q1Custom, m.q1Off])
-    if (first === m.q1Off) {
-      cfg.enabled = false
-    } else if (first === m.q1Custom) {
+    if (first.hit === m.q1Off) cfg.enabled = false
+    else if (first.other) await interpret($, m.q1, first.other)
+    else if (first.hit === m.q1Custom) {
       const what = await pick($, m.q2, [m.q2Both, m.q2Effort, m.q2Model])
-      cfg.autoModel = what !== m.q2Effort
-      cfg.autoEffort = what !== m.q2Model
+      if (what.hit) {
+        cfg.autoModel = what.hit !== m.q2Effort
+        cfg.autoEffort = what.hit !== m.q2Model
+      } else await interpret($, m.q2, what.other)
       if (cfg.autoModel) {
-        const got = (await $.ui.ask(m.q3, { options: TIER.map(k => LABEL[k]), header: 'auto-tier', multiSelect: true }))
-          .split(',').map(x => TIER.find(k => LABEL[k] === x.trim())).filter(Boolean)
-        cfg.models = got.length ? TIER.filter(k => got.includes(k)) : DEFAULTS.models
+        const names = norm(await $.ui.ask(m.q3, { options: TIER.map(k => LABEL[k]), header: 'auto-tier', multiSelect: true })).split(',').map(norm)
+        const got = TIER.filter(k => names.includes(norm(LABEL[k])))
+        const rest = names.filter(x => x && !TIER.some(k => norm(LABEL[k]) === x)).join(', ')
+        if (got.length) cfg.models = got
+        if (rest) await interpret($, m.q3, rest)
       }
-      if (cfg.autoEffort) cfg.maxEffort = (await pick($, m.q4, [m.q4High, m.q4Xhigh])) === m.q4High ? 'high' : 'xhigh'
-      const start = await pick($, m.q5, [m.q5Default, m.q5Mine, m.q5Any])
-      if (start === m.q5Any) cfg.start = { models: 'any', effort: 'any' }
-      else if (start === m.q5Mine) {
-        const mine = keyOfId(await $.session.model().catch(() => undefined))
-        cfg.start = { models: mine ? [mine] : DEFAULTS.start.models, effort: 'capture' }
+      if (cfg.autoEffort) {
+        const cap = await pick($, m.q4, [m.q4Xhigh, m.q4High])
+        if (cap.hit) cfg.maxEffort = cap.hit === m.q4High ? 'high' : 'xhigh'
+        else await interpret($, m.q4, cap.other)
       }
-      cfg.rules = (await pick($, m.q6, [m.yes, m.no])) === m.yes
+      const start = await pick($, m.q5, [m.q5Default, m.q5Any])
+      if (start.hit) cfg.start = start.hit === m.q5Any ? { models: 'any', effort: 'any' } : DEFAULTS.start
+      else await interpret($, m.q5, start.other)
+      const rules = await pick($, m.q6, [m.q6On, m.q6Off])
+      if (rules.hit) cfg.rules = rules.hit === m.q6On
+      else await interpret($, m.q6, rules.other)
     }
     await $.store.set('config', cfg)
-    $.ui.toast(cfg.enabled ? m.setupDone(m.cfgSummary(cfg)) : m.setupOff, { timeoutMs: 8000 })
+    let tail = ''
+    if (cfg.enabled && !(await $.store.get('starAsked').catch(() => undefined))) {
+      const s7 = await pick($, m.q7, [m.q7Yes, m.q7No]).catch(() => ({}))
+      await $.store.set('starAsked', true).catch(() => undefined)
+      if (s7.hit === m.q7Yes) tail = (await star($)) ? m.starred : m.starManual(REPO_URL)
+    }
+    $.ui.toast(cfg.enabled ? m.setupDone(m.cfgSummary(cfg)) + tail : m.setupOff, { timeoutMs: 8000 })
     return true
   } catch {
     cfg = { ...DEFAULTS, lang: cfg?.lang ?? 'ko' }
@@ -611,10 +693,6 @@ async function offerLabel($, e) {
 async function route($, e) {
   await load($)
   if (s.appModel === undefined) {
-    if (cfg.start.effort === 'capture' && isEffort(e.effort)) {
-      cfg = { ...cfg, start: { ...cfg.start, effort: e.effort } }
-      await $.store.set('config', cfg).catch(() => undefined)
-    }
     s.appModel = e.model
     s.appEffort = e.effort
     if (!s.isAdopted && !s.isDeep && typeof e.effort === 'string' && cfg.start.effort !== 'any' && e.effort !== cfg.start.effort && (s.autoModel || s.autoEffort)) {
@@ -796,12 +874,18 @@ export function register(on) {
 
   on('prompt.compose', async ($, e, next) => {
     const result = await next(e)
-    if (!cfg || !cfg.enabled || !cfg.rules || !(e.tools ?? []).includes('Agent')) return result
-    return { ...result, sections: [...result.sections, { id: 'auto-tier:rules', text: RULES[cfg.lang === 'en' ? 'en' : 'ko'], scope: 'session' }] }
+    if (!cfg || !cfg.enabled) return result
+    const lang = cfg.lang === 'en' ? 'en' : 'ko'
+    if (!(e.tools ?? []).includes('Agent')) return result // 서브에이전트 요청에는 붙이지 않는다
+    const parts = []
+    if (cfg.rules) parts.push(RULES[lang])
+    if (cfg.note) parts.push(NOTE_HEAD[lang] + '\n' + cfg.note)
+    if (!parts.length) return result
+    return { ...result, sections: [...result.sections, { id: 'auto-tier:rules', text: parts.join('\n\n'), scope: 'session' }] }
   })
 
   // 정의가 없는 서브에이전트(general-purpose, 종류를 안 적은 호출)는 엔진이 앱의 세션 모델을 물려준다. 고른 모델이 따로 있으면 그 모델을 물려받게 한다.
-  // 정의 파일에 모델이 있는 에이전트(scout·worker·senior 등)는 건드리지 않는다: 호출에 모델이 없으면 이 이벤트의 model 은 비어 있고
+  // 정의 파일에 모델이 있는 에이전트(Explore·worker·fable-senior 등)는 건드리지 않는다: 호출에 모델이 없으면 이 이벤트의 model 은 비어 있고
   // 정의의 모델은 엔진이 뒤에 입히므로, 여기서 넣으면 정의를 덮어쓴다(2026-11-18 실측: Explore 16회·fable-senior 2회가 세션 모델로 돌았다).
   on('agent.spawn', async ($, e, next) => {
     const isPlain = e.subagentType === undefined || e.subagentType === 'general-purpose'

@@ -20,7 +20,7 @@ async function boot(cfg) {
   const hooks = {}
   mod.register((name, a, b) => { hooks[name] = b ?? a })
   const store = cfg.config === null ? {} : { config: { v: 1, lang: 'ko', ...(cfg.config ?? {}) } }
-  const calls = { fill: [], status: [], judge: [], check: [], asked: [], toast: [], prompts: [] }
+  const calls = { fill: [], status: [], judge: [], check: [], asked: [], toast: [], prompts: [], setup: [], run: [] }
   const answers = [...(cfg.answers ?? [])]
   let t = 1_700_000_000_000
   const $ = {
@@ -28,6 +28,7 @@ async function boot(cfg) {
     model: {
       complete: async req => {
         if (!req.system) { calls.check.push(req.model); return { isAnswered: true, text: 'ok' } }
+        if (req.system.startsWith('You turn a user')) { calls.setup.push(req.prompt); return cfg.setupReply ? { isAnswered: true, text: JSON.stringify(cfg.setupReply) } : { isAnswered: false, reason: 'api-error' } }
         calls.judge.push(req.system.slice(0, 30))
         calls.prompts.push(req.prompt)
         const obj = req.system.startsWith('You route the first') ? cfg.first : cfg.next
@@ -56,6 +57,7 @@ async function boot(cfg) {
     },
     prompt: { read: async () => ({ text: '' }), fill: async ({ text }) => { calls.fill.push(text); return { isFilled: true } } },
     command: { register: async () => {} },
+    process: { run: async argv => { calls.run.push(argv.join(' ')); if (cfg.noGh) throw new Error('no gh'); return { exitCode: 0, stdout: '', stderr: '' } } },
   }
   await hooks['session.start']($, { isInteractive: cfg.isInteractive, surface: null }, async () => ({}))
   const api = {
@@ -99,9 +101,9 @@ function check(name, got, want) {
   const req = await a.step({ index: 0, model: 'claude-sonnet-5-5', effort: 'medium' })
   check('데스크톱: 고른 모델(Opus)로 요청이 나간다', req.model, 'claude-opus-5-5')
   check('데스크톱: 입력창에 /model 을 채운다(기존 동작 유지)', a.calls.fill, ['/model claude-opus-5-5'])
-  check('결함1: scout(정의에 모델 있음)는 모델을 넣지 않는다', (await a.spawn({ subagentType: 'auto-tier:scout', model: undefined })).model, undefined)
-  check('결함1: senior 도 넣지 않는다', (await a.spawn({ subagentType: 'auto-tier:senior', model: undefined })).model, undefined)
-  check('결함1: worker 도 넣지 않는다', (await a.spawn({ subagentType: 'auto-tier:worker', model: undefined })).model, undefined)
+  check('결함1: Explore(정의에 모델 있음)는 모델을 넣지 않는다', (await a.spawn({ subagentType: 'Explore', model: undefined })).model, undefined)
+  check('결함1: fable-senior 도 넣지 않는다', (await a.spawn({ subagentType: 'fable-senior', model: undefined })).model, undefined)
+  check('결함1: worker 도 넣지 않는다', (await a.spawn({ subagentType: 'worker', model: undefined })).model, undefined)
   check('general-purpose 는 고른 모델을 물려받는다', (await a.spawn({ subagentType: 'general-purpose', model: undefined })).model, 'claude-opus-5-5')
   check('종류를 안 적은 호출도 고른 모델을 물려받는다', (await a.spawn({ model: undefined })).model, 'claude-opus-5-5')
   check('호출에 모델을 적었으면 그대로 둔다', (await a.spawn({ subagentType: 'general-purpose', model: 'haiku' })).model, 'haiku')
@@ -189,23 +191,35 @@ for (const origin of ['task-notification', 'scheduled-trigger', 'peer']) {
 }
 
 // 첫 실행 인터뷰
+const D1 = '기본 세팅으로 시작 (추천)', ADJ = '하나씩 조절하기', OFF = '쓰지 않기', STAR = '별 누르기 (추천)', NO = '괜찮아요'
 {
-  const a = await boot({ ...DESKTOP, appModel: 'claude-opus-5-5', first: OPUS, next: LOW, config: null, answers: ['한국어', '기본 세팅 (추천)'] })
+  const a = await boot({ ...DESKTOP, appModel: 'claude-opus-5-5', first: OPUS, next: LOW, config: null, answers: ['한국어', D1, STAR] })
   await a.prompt('설계 논의')
   const req = await a.step({ index: 0, model: 'claude-opus-5-5', effort: 'medium' })
-  check('인터뷰: 설정이 없으면 묻는다', a.calls.asked.length, 2)
-  check('인터뷰 기본: 설정이 저장된다', [a.store.config?.enabled, a.store.config?.autoModel, a.store.config?.autoEffort], [true, true, true])
+  check('인터뷰: 설정이 없으면 묻는다(언어·시작·별)', a.calls.asked.length, 3)
+  check('인터뷰 기본: 이 맥과 같은 값이 저장된다', [a.store.config?.autoModel, a.store.config?.autoEffort, a.store.config?.models, a.store.config?.maxEffort, a.store.config?.rules],
+    [true, true, ['haiku', 'sonnet', 'opus', 'fable'], 'xhigh', true])
   check('인터뷰 기본: 바로 판정해 적용된다', req.model, 'claude-opus-5-5')
-  check('인터뷰 기본: 위임 규칙이 붙는다', (await a.compose(['Agent', 'Read'])).sections.map(x => x.id), ['intro', 'auto-tier:rules'])
+  check('별 누르기: gh 로 저장소에 별을 단다', a.calls.run, ['gh api -X PUT /user/starred/TRIDENT-KR/auto-tier --silent'])
+  check('별 누르기: 알림에 고맙다는 말', a.calls.toast.some(x => x.includes('별 고마워요')), true)
+  const sec = (await a.compose(['Agent', 'Read'])).sections
+  check('인터뷰 기본: 위임 규칙이 붙는다', sec.map(x => x.id), ['intro', 'auto-tier:rules'])
+  check('위임 규칙: fable-senior 를 가리킨다', sec[1].text.includes('auto-tier:fable-senior'), true)
   check('위임 규칙: 에이전트를 못 부르는 요청에는 안 붙는다', (await a.compose(['Read'])).sections.length, 1)
   await a.prompt('다음 질문')
-  check('인터뷰: 한 번 답하면 다시 묻지 않는다', a.calls.asked.length, 2)
+  check('인터뷰: 한 번 답하면 다시 묻지 않는다', a.calls.asked.length, 3)
+}
+{
+  const a = await boot({ ...DESKTOP, appModel: 'claude-opus-5-5', first: OPUS, next: LOW, config: null, noGh: true, answers: ['한국어', D1, STAR] })
+  await a.prompt('질문')
+  check('별 누르기: gh 가 없으면 링크를 알려 준다', a.calls.toast.some(x => x.includes('https://github.com/TRIDENT-KR/auto-tier')), true)
 }
 {
   const a = await boot({ ...DESKTOP, appModel: 'claude-opus-5-5', first: OPUS, next: LOW, config: null, answers: ['English', "Don't use it"] })
   await a.prompt('hello')
   const req = await a.step({ index: 0, model: 'claude-opus-5-5', effort: 'medium' })
   check('인터뷰 끄기: 저장된다', a.store.config?.enabled, false)
+  check('인터뷰 끄기: 별은 묻지 않는다', a.calls.asked.length, 2)
   check('인터뷰 끄기: 판정하지 않는다', a.calls.judge.length, 0)
   check('인터뷰 끄기: 요청을 바꾸지 않는다', [req.model, req.effort], ['claude-opus-5-5', 'medium'])
   check('인터뷰 끄기: 위임 규칙도 없다', (await a.compose(['Agent'])).sections.length, 1)
@@ -217,21 +231,36 @@ for (const origin of ['task-notification', 'scheduled-trigger', 'peer']) {
   const req = await a.step({ index: 0, model: 'claude-opus-5-5', effort: 'medium' })
   check('인터뷰 닫음: 저장하지 않는다', a.store.config, undefined)
   check('인터뷰 닫음: 이번 세션은 기본값으로 돈다', req.model, 'claude-opus-5-5')
-  check('인터뷰 닫음: 안내 토스트', a.calls.toast.length, 1)
 }
 {
-  // 직접 설정: 강도만, 상한 high, 내 지금 설정(Fable·xhigh)으로 시작한 세션만, 규칙 끔
   const a = await boot({ ...DESKTOP, appModel: 'claude-fable-5-2', next: LOW, config: null,
-    answers: ['한국어', '직접 설정', '강도만', 'high', '지금 쓰는 모델·강도로 시작한 세션', '끄기'] })
+    answers: ['한국어', ADJ, '강도만', 'high 까지', '모든 새 세션', '끄기, 내 CLAUDE.md 규칙을 쓴다', NO] })
   await a.prompt('질문')
   const req = await a.step({ index: 0, model: 'claude-fable-5-2', effort: 'xhigh' })
-  check('직접 설정: 강도만 자동', [a.store.config?.autoModel, a.store.config?.autoEffort], [false, true])
-  check('직접 설정: 내 지금 설정을 시작점으로 잡는다', a.store.config?.start, { models: ['fable'], effort: 'xhigh' })
-  check('직접 설정: Fable 세션도 맡아 강도를 고른다', [req.model, req.effort], ['claude-fable-5-2', 'low'])
-  check('직접 설정: 규칙을 끄면 안 붙는다', (await a.compose(['Agent'])).sections.length, 1)
+  check('하나씩 조절: 강도만 자동', [a.store.config?.autoModel, a.store.config?.autoEffort], [false, true])
+  check('하나씩 조절: 모든 새 세션', a.store.config?.start, { models: 'any', effort: 'any' })
+  check('하나씩 조절: Fable·xhigh 세션도 맡아 강도를 고른다', [req.model, req.effort], ['claude-fable-5-2', 'low'])
+  check('하나씩 조절: 규칙을 끄면 안 붙는다', (await a.compose(['Agent'])).sections.length, 1)
+  check('별 괜찮아요: 누르지 않는다', a.calls.run, [])
 }
 {
-  // 허용 모델에 Fable 이 없으면 판정이 Fable 을 골라도 Opus 로 맞춘다
+  // 기타 칸: Claude 가 해석해 설정과 메모로 옮긴다
+  const a = await boot({ ...DESKTOP, appModel: 'claude-opus-5-5', first: OPUS, next: LOW, config: null,
+    setupReply: { models: ['sonnet', 'opus'], maxEffort: 'high', note: '리뷰는 항상 fable-senior 에게 맡긴다' },
+    answers: ['한국어', 'Fable 은 빼고 강도는 high 까지만, 리뷰는 항상 시니어한테', NO] })
+  await a.prompt('질문')
+  check('기타 칸: 해석을 부른다', a.calls.setup.length, 1)
+  check('기타 칸: 모델·상한이 바뀐다', [a.store.config?.models, a.store.config?.maxEffort], [['sonnet', 'opus'], 'high'])
+  check('기타 칸: 설정 밖의 바람은 메모로 붙는다', (await a.compose(['Agent'])).sections[1].text.includes('리뷰는 항상 fable-senior 에게 맡긴다'), true)
+}
+{
+  const a = await boot({ ...DESKTOP, appModel: 'claude-opus-5-5', first: OPUS, next: LOW, config: null,
+    answers: ['한국어', '테스트는 꼭 worker 에게', NO] })
+  await a.prompt('질문')
+  check('기타 칸: 해석이 실패하면 글을 그대로 메모로', a.store.config?.note, '테스트는 꼭 worker 에게')
+  check('기타 칸: 나머지는 기본값', a.store.config?.models, ['haiku', 'sonnet', 'opus', 'fable'])
+}
+{
   const a = await boot({ ...DESKTOP, appModel: 'claude-opus-5-5', first: { model: 'fable', effort: 'xhigh', why: 't' }, next: LOW,
     config: { models: ['sonnet', 'opus'] } })
   await a.prompt('큰 리팩터링')
@@ -247,7 +276,7 @@ for (const origin of ['task-notification', 'scheduled-trigger', 'peer']) {
   check('영어: 상태 줄이 영어', a.calls.status.some(t => (t ?? '').startsWith('Model Opus 5.5')), true)
 }
 {
-  const a = await boot({ ...DESKTOP, appModel: 'claude-opus-5-5', first: OPUS, next: LOW, answers: ['한국어', '쓰지 않음'] })
+  const a = await boot({ ...DESKTOP, appModel: 'claude-opus-5-5', first: OPUS, next: LOW, answers: ['한국어', OFF] })
   await a.prompt('질문')
   check('/tier setup: 다시 물어 바꾼다', (await a.command('setup')).text.includes('/tier setup'), true)
   check('/tier setup: 꺼짐이 저장된다', a.store.config?.enabled, false)
