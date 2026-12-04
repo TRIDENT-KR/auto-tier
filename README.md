@@ -13,6 +13,8 @@ auto-tier는 Claude Code가 일의 크기를 보고 **어려운 작업에는 강
 - 막히면 무작정 큰 모델로 가지 않습니다. 결과를 확인할 수단(테스트·빌드·스크립트)을 먼저 만들고, 그다음 effort, 마지막에 모델을 올립니다.
 - 당신이 직접 고른 모델과 effort가 언제나 이깁니다.
 
+> 지원 도구: **Claude Code** (Codex·Antigravity는 아직 지원하지 않음)
+>
 > auto-tier는 Anthropic과 관계없는 커뮤니티 프로젝트입니다. Claude는 Anthropic의 상표입니다.
 
 ## 한국어
@@ -71,9 +73,11 @@ auto-tier는 Claude Code가 일의 크기를 보고 **어려운 작업에는 강
 | `auto-tier:worker` | Sonnet · medium | 범위가 분명한 하위 작업, 테스트 실행 |
 | `auto-tier:senior` | Opus · high | 어려운 판단의 두 번째 의견 (읽기 전용) |
 
-### Codex · Antigravity
+### Codex · Antigravity (아직 지원하지 않음)
 
-두 도구에는 요청마다 모델을 바꾸는 훅이 없어서 자동 전환은 되지 않습니다. 대신 같은 판단 기준을 **가이드**로 씁니다. 작업을 시작할 때 모델·강도가 맞지 않으면 바꾸라고 한 줄로 알려 줍니다.
+> **Codex와 Antigravity는 아직 지원하지 않습니다.** auto-tier의 자동 선택은 Claude Code 전용입니다. 두 도구에는 요청마다 모델을 바꿔 끼울 훅이 없기 때문입니다.
+
+아래 가이드 스킬은 실험용 대안입니다. 모델을 바꾸지는 못하고, 같은 판단 기준으로 작업을 시작할 때 모델·강도가 맞지 않으면 바꾸라고 한 줄로 알려 줍니다.
 
 - Codex: `portable/skills/auto-tier-guide`를 `~/.agents/skills/`(모든 저장소) 또는 저장소의 `.agents/skills/`에 복사합니다.
 - Antigravity: 같은 폴더를 `~/.gemini/config/skills/`(전역) 또는 작업 공간의 `.agents/skills/`에 복사합니다.
@@ -158,9 +162,11 @@ Close the dialog and that session runs on the default setup; you are asked again
 - When you say it is stuck: a way to verify first, then one step of effort, then one step of model.
 - It leaves alone `claude -p` runs, prompts sent by scheduled tasks or notifications, and sessions on models it does not know.
 
-### Codex and Antigravity
+### Codex and Antigravity (not supported yet)
 
-Neither has a per-request model hook, so there is no automatic switching. `portable/skills/auto-tier-guide` carries the same criteria as a guide skill that tells you, in one line, when to switch. Copy it to `~/.agents/skills/` or a repository's `.agents/skills/` for Codex, and to `~/.gemini/config/skills/` or a workspace's `.agents/skills/` for Antigravity. `portable/AGENTS.md` is a rules snippet.
+> **Codex and Antigravity are not supported yet.** Automatic selection works in Claude Code only, since neither tool has a per-request model hook.
+
+As an experimental stopgap, `portable/skills/auto-tier-guide` carries the same criteria as a guide skill that tells you, in one line, when to switch. Copy it to `~/.agents/skills/` or a repository's `.agents/skills/` for Codex, and to `~/.gemini/config/skills/` or a workspace's `.agents/skills/` for Antigravity. `portable/AGENTS.md` is a rules snippet.
 
 ### Privacy and cost
 
