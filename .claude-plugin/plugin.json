@@ -1,0 +1,8 @@
+{
+  "name": "auto-tier",
+  "version": "0.2.0",
+  "description": "Picks the model once per session and the reasoning effort for every message, judged by Haiku. Asks a short setup interview on first use.",
+  "author": { "name": "auto-tier contributors" },
+  "license": "MIT",
+  "keywords": ["model", "effort", "routing", "cost"]
+}

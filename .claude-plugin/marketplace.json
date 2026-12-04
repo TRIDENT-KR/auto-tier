@@ -1,0 +1,5 @@
+{
+  "name": "auto-tier",
+  "owner": { "name": "auto-tier contributors" },
+  "plugins": [{ "name": "auto-tier", "source": "./", "description": "Automatic model and reasoning-effort selection for Claude Code" }]
+}

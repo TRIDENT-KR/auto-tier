@@ -1,0 +1,1 @@
+{ "description": "auto-tier hooks module", "modules": ["./register.js"] }
