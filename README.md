@@ -4,7 +4,29 @@ Automatic model and reasoning-effort selection for Claude Code.
 
 [한국어](README.ko.md)
 
-Claude Code runs every message on the same model at the same effort unless you change them by hand. A one-line question then costs as much to start as an architecture review, and a hard problem left on a light model costs more in retries than it saved. auto-tier sizes up each message and spends accordingly: a stronger model and higher effort where the work is hard, a lighter model and lower effort where it is not. The aim is the same quality of work for fewer tokens.
+Claude Code runs every message on the same model at the same effort unless you change them by hand.
+
+You have typed "thanks, that worked" into Opus at high effort and watched it think. You have also left Sonnet circling a flaky test for twenty minutes before switching to Opus, and paid for both attempts. Nobody flips the model picker before every message, so the picker stays wherever it was last left.
+
+auto-tier makes that call for you, on every message, before the request goes out. Hard work gets a stronger model and more effort; easy work gets less. Same quality, fewer tokens.
+
+| You send | auto-tier sends it on |
+| --- | --- |
+| "thanks, that worked" | the session model at low effort |
+| "rename this helper everywhere in the file" | the session model at low or medium |
+| "this test fails only on CI, and only sometimes" | the session model at high effort |
+| "design the sync layer for offline mode" (first message) | Fable for the session, high effort |
+
+*Illustrative examples; the actual choice comes from a judge model reading your message.*
+
+### Three weeks of real use
+
+From the author's own machine, 613 judged messages:
+
+- **81% never needed high effort.** 34% went out at low, 47% at medium, 19% at high or above.
+- **The judge is cheap and quick.** About $0.14 of Haiku for all 616 judge calls, with a median of 1.6 seconds.
+- **It stays out of the way.** The author changed its choice mid-session 5 times.
+- **Cost per message fell about 18%** compared with the two weeks before installing. The work differed between the two periods, so read this as a signal rather than a benchmark.
 
 | | |
 | --- | --- |
@@ -106,8 +128,6 @@ The author also uses the following in `~/.claude/settings.json`. The plugin does
 - Free text entered in the setup interview is sent once, the same way, to be mapped onto settings.
 - Settings and the judgment log stay in Claude Code's local plugin store. Nothing is sent to any other service, and the plugin collects no telemetry. It never reads or stores API keys.
 - `gh` runs only if you choose to star the repository, and only once.
-
-For reference, 616 judgments over three weeks on the author's machine used about $0.14 of Haiku at API list prices, with a median latency of 1.6 seconds.
 
 ## Other agents
 
