@@ -27,7 +27,7 @@ async function boot(cfg) {
     clock: { now: async () => (t += 10), sleep: () => new Promise(() => {}) },
     model: {
       complete: async req => {
-        if (!req.system) { calls.check.push(req.model); return { isAnswered: true, text: 'ok' } }
+        if (!req.system) { calls.check.push(req.model); return (cfg.unavailable ?? []).some(m => req.model.startsWith(m)) ? { isAnswered: false, reason: 'not-available' } : { isAnswered: true, text: 'ok' } }
         if (req.system.startsWith('You turn a user')) { calls.setup.push(req.prompt); return cfg.setupReply ? { isAnswered: true, text: JSON.stringify(cfg.setupReply) } : { isAnswered: false, reason: 'api-error' } }
         calls.judge.push(req.system.slice(0, 30))
         calls.prompts.push(req.prompt)
@@ -280,6 +280,30 @@ const D1 = '기본 세팅으로 시작 (추천)', ADJ = '하나씩 조절하기'
   await a.prompt('질문')
   check('/tier setup: 다시 물어 바꾼다', (await a.command('setup')).text.includes('/tier setup'), true)
   check('/tier setup: 꺼짐이 저장된다', a.store.config?.enabled, false)
+}
+
+// 못 쓰는 모델: 한 번 막히면 후보에서 빠지고, 다시 확인하지 않으며, 안내 줄도 없다.
+{
+  const cfg = { ...DESKTOP, appModel: 'claude-opus-5-5', first: OPUS, next: { effort: 'medium', stuck: false, need: 'fable', why: '시험' }, unavailable: ['claude-fable'] }
+  const a = await boot(cfg)
+  await a.prompt('첫 질문입니다 길게 적습니다')
+  cfg.messages = TALK
+  await a.prompt('이어서 아주 큰 설계 변경을 해야 하니 자세히 봐 주세요')
+  await a.prompt('그리고 또 다른 큰 설계 변경도 같이 봐 주세요 부탁합니다')
+  const req = await a.step({ index: 0, model: 'claude-opus-5-5', effort: 'medium' })
+  check('못 쓰는 모델: Fable 확인은 한 번만 한다', a.calls.check.filter(m => m.startsWith('claude-fable')).length, 1)
+  check('못 쓰는 모델: 요청은 Opus 로 나간다', req.model, 'claude-opus-5-5')
+  check('못 쓰는 모델: "쓸 수 없음" 안내 줄이 없다', a.calls.status.some(t => /쓸 수 없음|cannot use/.test(t ?? '')), false)
+  check('못 쓰는 모델: 기록에는 남는다', a.kinds().includes('unavailable'), true)
+}
+{
+  const cfg = { ...DESKTOP, appModel: 'claude-opus-5-5', first: { model: 'fable', effort: 'high', why: 't' }, next: LOW, unavailable: ['claude-fable'] }
+  const a = await boot(cfg)
+  await a.prompt('큰 리팩터링을 시작합니다')
+  cfg.messages = TALK
+  cfg.next = { effort: 'medium', stuck: false, need: 'fable', why: '시험' }
+  await a.prompt('이어서 아주 큰 설계 변경을 해야 하니 자세히 봐 주세요')
+  check('첫 판정에서 막힌 모델은 다음 턴에 다시 확인하지 않는다', a.calls.check.filter(m => m.startsWith('claude-fable')).length, 1)
 }
 
 const failed = results.filter(ok => !ok).length

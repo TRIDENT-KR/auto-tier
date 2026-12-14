@@ -253,7 +253,8 @@ let last = null // 직전 메인 요청: { model, effort, ctx, at }. 캐시 감�
 let shown // 입력창 옆 상태 줄에 지금 띄운 글. 같은 글은 다시 보내지 않는다.
 
 const t = () => M[cfg?.lang === 'en' ? 'en' : 'ko']
-const isAllowed = k => (cfg ?? DEFAULTS).models.includes(k)
+const blocked = new Set()
+const isAllowed = k => !blocked.has(k) && (cfg ?? DEFAULTS).models.includes(k)
 const capEffort = (effort, model) => {
   if (!isEffort(effort)) return effort
   const max = (cfg ?? DEFAULTS).maxEffort === 'xhigh' && model === 'fable' ? 'xhigh' : 'high'
@@ -532,7 +533,7 @@ async function judgeFirst($, text) {
     return save($, { kind: 'manual-start', model: app ?? 'unknown' })
   }
   const t0 = await now($)
-  const got = await judge($, FIRST_SYSTEM, `Models allowed: ${cfg.models.join(', ')}\n\nFirst message:\n` + clip(text))
+  const got = await judge($, FIRST_SYSTEM, `Models allowed: ${cfg.models.filter(isAllowed).join(', ')}\n\nFirst message:\n` + clip(text))
   const ms = (await now($)) - t0
   s.judged += 1
   if (got.fail) return save($, { kind: 'first-fail', why: got.fail, ms })
@@ -540,6 +541,7 @@ async function judgeFirst($, text) {
   const model = fit(TIER.includes(picked) ? picked : null)
   const effort = isEffort(got.obj.effort) ? capEffort(got.obj.effort, model) : null
   if (model && model !== app && !(await isAvailable($, model))) {
+    blocked.add(model)
     s.effort = namedEffort(text) ?? effort
     await save($, { kind: 'unavailable', model, effort: s.effort, ms })
     say($, t().unavailable(LABEL[model]))
@@ -566,11 +568,8 @@ async function upgrade($, want) {
     return false
   }
   if (!(await isAvailable($, want))) {
-    if (!s.isHinted) {
-      s.isHinted = true
-      await save($, { kind: 'unavailable', model: want })
-      say($, t().upUnavailable(LABEL[want]))
-    }
+    blocked.add(want)
+    await save($, { kind: 'unavailable', model: want })
     return false
   }
   s.model = want
