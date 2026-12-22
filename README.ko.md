@@ -118,7 +118,7 @@ auto-tier는 Claude Code의 hooks-module API로 만든 플러그인입니다. �
 ```json
 {
   "maxEffortLevel": "xhigh",
-  "modelSettings": { "claude-opus-5-5": { "effortLevel": "medium", "autoCompactWindow": 400000 } },
+  "modelSettings": { "claude-opus-5-6": { "effortLevel": "medium", "autoCompactWindow": 400000 } },
   "env": { "ANTHROPIC_DEFAULT_FABLE_MODEL": "claude-fable-5-2" }
 }
 ```
@@ -126,7 +126,7 @@ auto-tier는 Claude Code의 hooks-module API로 만든 플러그인입니다. �
 ## 개인정보와 비용
 
 - 판정 호출은 사용자 본인 계정으로 이뤄집니다. 메시지의 앞 3,000자와 끝 1,500자, 직전 대화의 짧은 발췌를 Haiku 5.5에 보냅니다.
-- 다른 모델로 바꾸기 전에 그 모델을 쓸 수 있는지 1토큰짜리 호출로 확인합니다.
+- 다른 모델로 바꾸기 전에 그 모델을 쓸 수 있는지 1토큰짜리 호출로 확인합니다. 5.6 모델을 쓸 수 없는 계정이면 같은 등급의 5.5 모델을 씁니다.
 - 설정 인터뷰의 기타 칸에 적은 글은 설정에 반영하기 위해 같은 방식으로 한 번 전달됩니다.
 - 설정과 판정 기록은 Claude Code의 로컬 플러그인 저장소에만 남습니다. 다른 서비스로 보내는 것은 없고 telemetry도 수집하지 않습니다. API 키를 읽거나 저장하지 않습니다.
 - `gh`는 별 누르기를 고른 경우에만 한 번 실행합니다.

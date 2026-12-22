@@ -20,6 +20,7 @@ KST = datetime.timezone(datetime.timedelta(hours=9))
 # 100만 토큰당 달러: (입력, 출력, 캐시 읽기, 캐시 쓰기 5분, 캐시 쓰기 1시간)
 PRICE = {
     "claude-fable-5-2": (8, 40, 0.20, 10, 16), "claude-fable-5-1": (10, 50, 0.25, 12.5, 20),
+    "claude-opus-5-6": (4, 20, 0.20, 5, 8), "claude-sonnet-5-6": (2, 10, 0.10, 2.5, 4),
     "claude-opus-5-5": (4, 20, 0.20, 5, 8), "claude-sonnet-5-5": (2, 10, 0.10, 2.5, 4),
     "claude-haiku-5-5": (0.10, 0.50, 0.01, 0.125, 0.20),
 }

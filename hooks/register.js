@@ -7,8 +7,11 @@
 
 const JUDGE = 'claude-haiku-5-5'
 const TIER = ['haiku', 'sonnet', 'opus', 'fable'] // 아래에서 위로
-const MODEL_ID = { haiku: 'claude-haiku-5-5', sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', fable: 'claude-fable-5-2' }
-const LABEL = { haiku: 'Haiku 5.5', sonnet: 'Sonnet 5.5', opus: 'Opus 5.5', fable: 'Fable 5.2' }
+const MODEL_ID = { haiku: 'claude-haiku-5-5', sonnet: 'claude-sonnet-5-6', opus: 'claude-opus-5-6', fable: 'claude-fable-5-2' }
+const LABEL = { haiku: 'Haiku 5.5', sonnet: 'Sonnet 5.6', opus: 'Opus 5.6', fable: 'Fable 5.2' }
+// 바로 앞 세대. 앱의 모델 칸과 진행 중이던 세션에 남아 있으므로 같은 등급으로 알아본다. 새 세대를 못 쓰는 계정에서는 이쪽을 쓴다.
+const PREV_ID = { sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5' }
+const PREV_LABEL = { sonnet: 'Sonnet 5.5', opus: 'Opus 5.5' }
 const EFFORTS = ['low', 'medium', 'high', 'xhigh'] // max 는 고르지 않는다.
 const CONFIG_VERSION = 1
 // 앱은 새 세션을 '기억해 둔 모델 칸 값'으로 시작한다. start 에 맞으면 손대지 않은 값으로 보고 자동으로 고르고,
@@ -273,7 +276,20 @@ function fit(model) {
 const isEffort = v => typeof v === 'string' && EFFORTS.includes(v)
 const rank = effort => EFFORTS.indexOf(effort)
 const tierOf = model => TIER.indexOf(model)
-const keyOfId = id => TIER.find(k => typeof id === 'string' && (id.startsWith(MODEL_ID[k]) || id === k || id.startsWith(k + '[')))
+const isAlias = (id, k) => id === k || id.startsWith(k + '[')
+const isPrev = (id, k) => PREV_ID[k] !== undefined && id.startsWith(PREV_ID[k])
+const keyOfId = id => TIER.find(k => typeof id === 'string' && (id.startsWith(MODEL_ID[k]) || isPrev(id, k) || isAlias(id, k)))
+/** 등급이 같아도 세대가 다르면 다른 모델이다. 'opus' 같은 별칭은 등급만 본다. */
+const isSameId = (id, want) => typeof id === 'string' && typeof want === 'string' && (id.startsWith(want) || TIER.some(k => isAlias(id, k) && keyOfId(want) === k))
+/** 앱이 준 id 에서 [1m] 같은 꼬리를 뗀 정식 id. 모르는 모델이면 undefined. */
+const baseId = id => {
+  const k = keyOfId(id)
+  return k && (isPrev(id, k) ? PREV_ID[k] : MODEL_ID[k])
+}
+const labelOfId = id => {
+  const k = keyOfId(id)
+  return k && (isPrev(id, k) ? PREV_LABEL[k] : LABEL[k])
+}
 
 /** 질문에 강도를 직접 적었으면 그 값("effort 높음으로", "high effort"). 부정문은 제외. */
 function namedEffort(text) {
@@ -355,9 +371,17 @@ async function diag($, ev, extra) {
 }
 
 /** 지금 로그인한 계정에서 그 모델을 쓸 수 있는지 한 토큰짜리 호출로 본다. 계정마다 요금제가 달라도, 계정을 바꿔도 맞게 돈다. */
-async function isAvailable($, model) {
-  const r = await within($, CHECK_TIMEOUT_MS + 500, $.model.complete({ model: MODEL_ID[model], prompt: 'ok', maxTokens: 1, effort: 'low', timeoutMs: CHECK_TIMEOUT_MS }))
+async function isAvailable($, id) {
+  const r = await within($, CHECK_TIMEOUT_MS + 500, $.model.complete({ model: id, prompt: 'ok', maxTokens: 1, effort: 'low', timeoutMs: CHECK_TIMEOUT_MS }))
   return r?.isAnswered === true
+}
+
+/** 그 등급에서 이 계정이 쓸 수 있는 id. 새 세대를 먼저 보고 안 되면 앞 세대를 본다. 앱이 이미 쓰는 모델은 확인하지 않는다. */
+async function usableId($, model, appId) {
+  for (const id of [MODEL_ID[model], PREV_ID[model]]) {
+    if (id && (isSameId(appId, id) || (await isAvailable($, id)))) return id
+  }
+  return null
 }
 
 /** 저장된 설정을 읽는다. 없으면 null 로 두고 이번에는 기본값으로 돈다(인터뷰가 끝나면 저장한다). */
@@ -470,7 +494,9 @@ async function load($) {
   const id = String(await $.session.id())
   if (s && s.id === id) return s
   const saved = await $.store.get('s:' + id).catch(() => undefined)
-  s = saved && typeof saved === 'object' ? saved : { id, model: null, effort: null, why: '', isFirstDone: false, autoModel: cfg.autoModel, autoEffort: cfg.autoEffort, isHinted: false, upgrades: 0, misses: 0, judged: 0, log: [] }
+  s = saved && typeof saved === 'object' ? saved : { id, model: null, modelId: null, effort: null, why: '', isFirstDone: false, autoModel: cfg.autoModel, autoEffort: cfg.autoEffort, isHinted: false, upgrades: 0, misses: 0, judged: 0, log: [] }
+  // modelId 를 남기기 전(0.3.1 이하)에 시작한 세션은 앞 세대로 돌고 있었다. 중간에 모델을 바꾸면 대화 전체를 다시 쓰므로 그대로 둔다.
+  if (s.model && !s.modelId) s.modelId = PREV_ID[s.model] ?? MODEL_ID[s.model]
   last = null
   return s
 }
@@ -501,10 +527,12 @@ function currentModel() {
  * — 중간에 모델을 바꾸면 대화 전체를 캐시 없이 다시 쓴다 — 강도만 질문마다 고른다. 강도 변경은 캐시를 깨지 않는다(실측).
  */
 async function adopt($) {
-  const app = keyOfId(await $.session.model().catch(() => undefined))
+  const appId = await $.session.model().catch(() => undefined)
+  const app = keyOfId(appId)
   s.isFirstDone = true
   s.isAdopted = true
   s.model = app ?? null
+  s.modelId = baseId(appId) ?? null
   s.autoModel = Boolean(app)
   // 모르는 모델(Opus 4.x 등)은 강도를 바꾸면 대화 캐시가 깨진다(2026-11-12 실측: 읽기 13만 → 4만 토큰). 아는 모델일 때만 자동 강도.
   s.autoEffort = Boolean(app)
@@ -524,12 +552,13 @@ async function judgeFirst($, text) {
     await adopt($)
     return s.autoEffort ? judgeNext($, text) : undefined
   }
-  const app = keyOfId(await $.session.model().catch(() => undefined))
+  const appId = await $.session.model().catch(() => undefined)
+  const app = keyOfId(appId)
   if (cfg.start.models !== 'any' && !cfg.start.models.includes(app)) {
     // 사람이 Fable·Haiku 를 골라 시작한 세션(또는 모델을 알 수 없는 세션)은 그 선택을 따른다.
     s.autoModel = false
     s.autoEffort = false
-    if (app) say($, t().manualStartModel(LABEL[app]))
+    if (app) say($, t().manualStartModel(labelOfId(appId)))
     return save($, { kind: 'manual-start', model: app ?? 'unknown' })
   }
   const t0 = await now($)
@@ -540,7 +569,8 @@ async function judgeFirst($, text) {
   const picked = typeof got.obj.model === 'string' ? got.obj.model.toLowerCase() : ''
   const model = fit(TIER.includes(picked) ? picked : null)
   const effort = isEffort(got.obj.effort) ? capEffort(got.obj.effort, model) : null
-  if (model && model !== app && !(await isAvailable($, model))) {
+  const modelId = model ? await usableId($, model, appId) : null
+  if (model && !modelId) {
     blocked.add(model)
     s.effort = namedEffort(text) ?? effort
     await save($, { kind: 'unavailable', model, effort: s.effort, ms })
@@ -548,9 +578,10 @@ async function judgeFirst($, text) {
     return
   }
   s.model = model
+  s.modelId = modelId
   s.effort = namedEffort(text) ?? effort
   s.why = typeof got.obj.why === 'string' ? got.obj.why.slice(0, 40) : ''
-  if (model) s.pendingNote = `model ${LABEL[model]} (fixed) · effort ${s.effort ?? 'app'} — ${s.why}`
+  if (model) s.pendingNote = `model ${labelOfId(modelId)} (fixed) · effort ${s.effort ?? 'app'} — ${s.why}`
   await save($, { kind: 'first', model, effort: s.effort, why: s.why, ms, usage: got.usage })
 }
 
@@ -567,16 +598,18 @@ async function upgrade($, want) {
     }
     return false
   }
-  if (!(await isAvailable($, want))) {
+  const modelId = await usableId($, want, s.appModel)
+  if (!modelId) {
     blocked.add(want)
     await save($, { kind: 'unavailable', model: want })
     return false
   }
   s.model = want
+  s.modelId = modelId
   s.upgrades = (s.upgrades ?? 0) + 1
   last = null
   await save($, { kind: 'up', model: want, ctx })
-  trace($, `upgraded to ${LABEL[want]} (once per session)`)
+  trace($, `upgraded to ${labelOfId(modelId)} (once per session)`)
   return true
 }
 
@@ -663,7 +696,7 @@ async function offerEffort($, e, req) {
   if (isRepl) return
   if (!s.autoEffort || s.isDeep || s.effortOffered || isOfferFresh) return
   if (typeof e.effort !== 'string' || typeof req.effort !== 'string' || e.effort === DEFAULTS.start.effort || e.effort === req.effort) return
-  if (s.autoModel && s.model && keyOfId(e.model) !== s.model) return // 모델 칸 맞추기가 먼저다
+  if (s.autoModel && s.model && !isSameId(e.model, s.modelId)) return // 모델 칸 맞추기가 먼저다
   s.effortOffered = req.effort
   const isFilled = await fillCommand($, '/effort ' + req.effort)
   effortOfferTail = isFilled ? t().enterEffort : t().fillEffort('/effort ' + req.effort)
@@ -679,9 +712,9 @@ async function offerEffort($, e, req) {
 async function offerLabel($, e) {
   // 터미널에서 보낸 /model 은 새 세션의 기본 모델로 저장된다(2026-11-16~18 실측 5회). 맞출 모델 칸도 없다. 데스크톱 앱에서만 권한다.
   if (isRepl) return
-  if (!s.autoModel || !s.model || keyOfId(e.model) === s.model || s.offered === s.model) return
+  if (!s.autoModel || !s.model || isSameId(e.model, s.modelId) || s.offered === s.model) return
   s.offered = s.model
-  const command = '/model ' + MODEL_ID[s.model]
+  const command = '/model ' + s.modelId
   const isFilled = await fillCommand($, command)
   await save($, { kind: 'label-offer', model: s.model, filled: isFilled })
   isOfferFresh = isFilled // 안내는 하단 상태 줄이 한다(statusLine)
@@ -710,10 +743,10 @@ async function route($, e) {
     s.appModel = e.model
     s.appEffort = e.effort
     if (s.autoModel && s.model) {
-      if (keyOfId(e.model) === s.model) {
+      if (isSameId(e.model, s.modelId)) {
         // 사람이 모델 칸을 고른 모델로 맞췄다(채워 둔 /model 승인, 또는 메뉴에서 직접). 자동은 그대로 둔다.
         await save($, { kind: 'label-match', model: e.model })
-        trace($, `model picker now ${LABEL[s.model]}`)
+        trace($, `model picker now ${labelOfId(s.modelId)}`)
       } else {
         s.autoModel = false
         await save($, { kind: 'manual-model', model: e.model })
@@ -734,7 +767,7 @@ async function route($, e) {
     }
   }
   const req = { ...e }
-  if (s.autoModel && s.model && keyOfId(e.model) !== s.model) req.model = MODEL_ID[s.model]
+  if (s.autoModel && s.model && !isSameId(e.model, s.modelId)) req.model = s.modelId
   if (s.autoEffort && !s.isDeep && s.effort && typeof e.effort === 'string' && keyOfId(req.model)) req.effort = s.effort
   return req
 }
@@ -769,9 +802,9 @@ function statusLine(e, req) {
   const effort = s.isDeep ? 'ultrathink' : typeof req.effort === 'string' ? req.effort : undefined
   let tail = ''
   if (notice) tail = ' · ' + notice
-  else if (!isRepl && sent && app && sent !== app) tail = isOfferFresh ? t().enterModel : t().fillModel('/model ' + MODEL_ID[sent])
+  else if (!isRepl && sent && app && !isSameId(e.model, baseId(req.model))) tail = isOfferFresh ? t().enterModel : t().fillModel('/model ' + baseId(req.model))
   else tail = effortOfferTail
-  return t().status(LABEL[sent] ?? req.model, effort) + tail
+  return t().status(labelOfId(req.model) ?? req.model, effort) + tail
 }
 
 async function show($, text) {
@@ -785,7 +818,7 @@ async function show($, text) {
 function statusText() {
   if (cfg && !cfg.enabled) return t().disabled
   if (!s) return t().none
-  const model = s.autoModel ? (s.model ? t().fixed(LABEL[s.model]) : t().asApp) : t().autoOff
+  const model = s.autoModel ? (s.model ? t().fixed(labelOfId(s.modelId)) : t().asApp) : t().autoOff
   const effort = s.autoEffort ? (s.effort ?? t().asApp) : t().autoOff
   return t().summary(model, effort, s.why, s.judged, s.appModel ?? '?', s.appEffort ?? '?')
 }
@@ -890,7 +923,7 @@ export function register(on) {
     const isPlain = e.subagentType === undefined || e.subagentType === 'general-purpose'
     if (!isActive || !isPlain || e.model !== undefined || e.resume) return next(e)
     await load($).catch(() => undefined)
-    const model = s && s.autoModel && s.model ? MODEL_ID[s.model] : undefined
+    const model = s && s.autoModel && s.model ? s.modelId : undefined
     return model ? next({ ...e, model }) : next(e)
   })
 
