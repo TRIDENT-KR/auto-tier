@@ -118,7 +118,7 @@ The author also uses the following in `~/.claude/settings.json`. The plugin does
 ```json
 {
   "maxEffortLevel": "xhigh",
-  "modelSettings": { "claude-opus-5-5": { "effortLevel": "medium", "autoCompactWindow": 400000 } },
+  "modelSettings": { "claude-opus-5-6": { "effortLevel": "medium", "autoCompactWindow": 400000 } },
   "env": { "ANTHROPIC_DEFAULT_FABLE_MODEL": "claude-fable-5-2" }
 }
 ```
@@ -126,7 +126,7 @@ The author also uses the following in `~/.claude/settings.json`. The plugin does
 ## Privacy and cost
 
 - Judge calls run on your own account. Each sends the first 3,000 and last 1,500 characters of your message, plus a short excerpt of the previous exchange, to Haiku 5.5.
-- Before switching to a model, a one-token call checks that your account can use it.
+- Before switching to a model, a one-token call checks that your account can use it. If a 5.6 model is not available to your account, the 5.5 model of the same tier is used instead.
 - Free text entered in the setup interview is sent once, the same way, to be mapped onto settings.
 - Settings and the judgment log stay in Claude Code's local plugin store. Nothing is sent to any other service, and the plugin collects no telemetry. It never reads or stores API keys.
 - `gh` runs only if you choose to star the repository, and only once.
